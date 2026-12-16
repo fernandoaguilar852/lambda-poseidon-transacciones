@@ -1,0 +1,272 @@
+{
+  "info": {
+    "name": "Poseidon - Transacciones RNDC",
+    "description": "Coleccion de la lambda de transacciones (solo lectura y SOLO ADMIN). Importar tambien poseidon.postman_environment.json y completar refreshToken (ver README). El ID token se renueva solo. Ojo: cada fila trae el XML completo de la solicitud y de la respuesta del RNDC; tratarlo como informacion sensible.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{idToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Renueva el ID token automaticamente con el refresh token (Cognito REFRESH_TOKEN_AUTH).",
+          "const exp = Number(pm.environment.get('idTokenExp') || 0);",
+          "const vigente = pm.environment.get('idToken') && Date.now() < exp - 60000;",
+          "if (!vigente) {",
+          "  if (!pm.environment.get('refreshToken')) {",
+          "    console.error('Falta la variable de entorno refreshToken (ver README, seccion Postman).');",
+          "  } else {",
+          "    pm.sendRequest({",
+          "      url: 'https://cognito-idp.' + pm.environment.get('region') + '.amazonaws.com/',",
+          "      method: 'POST',",
+          "      header: {",
+          "        'Content-Type': 'application/x-amz-json-1.1',",
+          "        'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth'",
+          "      },",
+          "      body: { mode: 'raw', raw: JSON.stringify({",
+          "        AuthFlow: 'REFRESH_TOKEN_AUTH',",
+          "        ClientId: pm.environment.get('clientId'),",
+          "        AuthParameters: { REFRESH_TOKEN: pm.environment.get('refreshToken') }",
+          "      }) }",
+          "    }, function (err, res) {",
+          "      if (err || res.code !== 200) {",
+          "        console.error('No se pudo renovar el token:', err || res.text());",
+          "      } else {",
+          "        const r = res.json().AuthenticationResult;",
+          "        pm.environment.set('idToken', r.IdToken);",
+          "        pm.environment.set('idTokenExp', String(Date.now() + r.ExpiresIn * 1000));",
+          "      }",
+          "    });",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Listar transacciones",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "message-uuid",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "request-app-id",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/rndc/transacciones?pageSize=20&pageNumber=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "rndc",
+            "transacciones"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            }
+          ]
+        },
+        "description": "Requiere un usuario con rol admin. Cada fila incluye requestXml y responseXml: use un pageSize bajo."
+      }
+    },
+    {
+      "name": "2. Solo las que tuvieron error",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "message-uuid",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "request-app-id",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/rndc/transacciones?pageSize=20&pageNumber=1&conError=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "rndc",
+            "transacciones"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "conError",
+              "value": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. De un proceso y un rango de fechas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "message-uuid",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "request-app-id",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/rndc/transacciones?pageSize=20&pageNumber=1&proceso=3&desde=2026-01-01&hasta=2026-12-31",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "rndc",
+            "transacciones"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "proceso",
+              "value": "3"
+            },
+            {
+              "key": "desde",
+              "value": "2026-01-01"
+            },
+            {
+              "key": "hasta",
+              "value": "2026-12-31"
+            }
+          ]
+        },
+        "description": "Procesos: 3 remesa, 4 manifiesto, 5 cumplido de remesa, 6 cumplido de manifiesto, 11 tercero, 12 vehiculo."
+      }
+    },
+    {
+      "name": "4. De un job (variable jobId)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "message-uuid",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "request-app-id",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/rndc/transacciones?pageSize=20&pageNumber=1&jobId={{jobId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "rndc",
+            "transacciones"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "jobId",
+              "value": "{{jobId}}"
+            }
+          ]
+        },
+        "description": "Use el jobId que devolvio una operacion asincrona."
+      }
+    },
+    {
+      "name": "5. Por radicado del RNDC",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "message-uuid",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "request-app-id",
+            "value": "postman"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/rndc/transacciones?pageSize=20&pageNumber=1&radicado=900000001",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "rndc",
+            "transacciones"
+          ],
+          "query": [
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "pageNumber",
+              "value": "1"
+            },
+            {
+              "key": "radicado",
+              "value": "900000001"
+            }
+          ]
+        },
+        "description": "En pruebas los radicados son mayores a 900.000.000."
+      }
+    }
+  ]
+}
